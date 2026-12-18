@@ -1,0 +1,103 @@
+# Online Shop - start everything with:  docker compose up --build -d
+# Clients only use the gateway: http://localhost:8080
+# Ports 8081-8083 are also published so each service can be tested / shown on its own (H2 console, health).
+
+name: online-shop
+
+services:
+
+  product-service:
+    build: ./product-service
+    image: online-shop/product-service
+    container_name: product-service
+    ports:
+      - "8081:8081"
+    environment:
+      TZ: Africa/Tunis
+    networks:
+      - online-shop-net
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: "no"
+
+  customer-service:
+    build: ./customer-service
+    image: online-shop/customer-service
+    container_name: customer-service
+    ports:
+      - "8082:8082"
+    environment:
+      TZ: Africa/Tunis
+    networks:
+      - online-shop-net
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: "no"
+
+  order-service:
+    build: ./order-service
+    image: online-shop/order-service
+    container_name: order-service
+    ports:
+      - "8083:8083"
+    environment:
+      TZ: Africa/Tunis
+      # Docker Compose service names are the hostnames on the network
+      PRODUCT_SERVICE_URL: http://product-service:8081
+      CUSTOMER_SERVICE_URL: http://customer-service:8082
+    networks:
+      - online-shop-net
+    depends_on:
+      product-service:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: "no"
+
+  api-gateway:
+    build: ./api-gateway
+    image: online-shop/api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Africa/Tunis
+      PRODUCT_SERVICE_URL: http://product-service:8081
+      CUSTOMER_SERVICE_URL: http://customer-service:8082
+      ORDER_SERVICE_URL: http://order-service:8083
+    networks:
+      - online-shop-net
+    depends_on:
+      product-service:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    # "no" so we can stop a service during the demo and it stays stopped
+    restart: "no"
+
+networks:
+  online-shop-net:
+    name: online-shop-net
+    driver: bridge

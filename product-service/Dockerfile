@@ -4,7 +4,7 @@ WORKDIR /app
 # Copy the Maven wrapper and pom first so dependencies are cached between builds
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
+RUN chmod +x mvnw && (./mvnw -B -q dependency:go-offline || echo "go-offline incomplete, package will download the rest")
 COPY src src
 RUN ./mvnw -B -q package -DskipTests
 
